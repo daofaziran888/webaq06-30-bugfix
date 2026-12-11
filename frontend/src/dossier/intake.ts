@@ -1,3 +1,5 @@
+import { listRows } from '@/data/local-store'
+import type { EntryRow } from '@/data/types'
 import { hasReportContent } from './content'
 import { evidenceKinds, type EvidenceKind, type Section } from './records'
 
@@ -28,4 +30,17 @@ export function readIntake(raw: string): Intake {
     return { kind: entry.kind, source: entry.source, body: entry.body, audience: entry.audience }
   })
   return { report, carrier, items }
+}
+
+/** 来件条目在目标报告里的来源记录；跨报告或缺失的来源返回 undefined。 */
+export function findIntakeSource(item: IntakeItem, report: string): EntryRow | undefined {
+  return listRows(item.kind).find(row => Number(row.id) === item.source && row['报告编号'] === report)
+}
+
+/** 检查来件：报告存在，且每条来源都属于该报告。检查与登记共用同一套核对。 */
+export function checkIntake(intake: Intake): void {
+  if (!listRows('report').some(row => row['报告编号'] === intake.report)) throw new Error('没有这份报告。')
+  for (const item of intake.items) {
+    if (!findIntakeSource(item, intake.report)) throw new Error(`报告 ${intake.report} 缺少来源 ${item.source}。`)
+  }
 }

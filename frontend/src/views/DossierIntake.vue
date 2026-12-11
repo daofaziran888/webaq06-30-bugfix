@@ -23,9 +23,8 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { listRows } from '@/data/local-store'
 import DossierContent from './DossierContent.vue'
-import { readIntake, type Intake } from '@/dossier/intake'
+import { checkIntake, findIntakeSource, readIntake, type Intake } from '@/dossier/intake'
 import { addEvidence, evidenceKinds, readDossier, saveDossier } from '@/dossier/records'
 
 const input = ref('')
@@ -45,7 +44,7 @@ function validate() {
   staged.value = null
   try {
     const intake = readIntake(input.value)
-    if (!listRows('report').some(row => row['报告编号'] === intake.report)) throw new Error('没有这份报告。')
+    checkIntake(intake)
     staged.value = intake
     status.value = `已检查 ${intake.items.length} 条来件。`
   } catch (error) {
@@ -57,9 +56,10 @@ function register() {
   const intake = staged.value
   if (!intake) return
   try {
+    checkIntake(intake)
     let dossier = readDossier(intake.report)
     for (const item of intake.items) {
-      const source = listRows(item.kind).find(row => Number(row.id) === item.source && row['报告编号'] === intake.report)
+      const source = findIntakeSource(item, intake.report)
       if (!source) throw new Error(`报告 ${intake.report} 缺少来源 ${item.source}。`)
       dossier = addEvidence(dossier, item.kind, source, item.body, item.audience)
     }
@@ -67,6 +67,7 @@ function register() {
     staged.value = null
     status.value = `${intake.carrier} 的 ${intake.items.length} 条证据已进入复核。`
   } catch (error) {
+    staged.value = null
     status.value = error instanceof Error ? error.message : '来件登记失败。'
   }
 }
